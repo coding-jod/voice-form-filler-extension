@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice Manager Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .btn {
+            padding: 10px 20px;
+            margin: 10px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .btn-primary {
+            background-color: #007bff;
+            color: white;
+        }
+        .btn-success {
+            background-color: #28a745;
+            color: white;
+        }
+        .btn-danger {
+            background-color: #dc3545;
+            color: white;
+        }
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .transcript {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+            min-height: 50px;
+            border: 1px solid #dee2e6;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .status.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .status.info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        .hidden {
+            display: none;
+        }
+        .done-speaking-btn {
+            background-color: #28a745;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            margin: 10px 0;
+        }
+        .done-speaking-btn:hover {
+            background-color: #218838;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎤 Voice Manager Test</h1>
+        <p>This page tests the Voice Manager functionality including beep tone and "Done Speaking" button.</p>
+        
+        <div class="test-section">
+            <h3>Browser Support Check</h3>
+            <div id="supportStatus" class="status"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>Beep Tone Test</h3>
+            <button id="testBeepBtn" class="btn btn-primary">Test Beep Tone</button>
+            <div id="beepStatus" class="status hidden"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>Microphone Permission Test</h3>
+            <button id="testPermissionBtn" class="btn btn-primary">Test Microphone Permission</button>
+            <div id="permissionStatus" class="status hidden"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>Voice Recognition with Done Speaking Button</h3>
+            <button id="startListeningBtn" class="btn btn-success">Start Listening</button>
+            <button id="stopListeningBtn" class="btn btn-danger hidden">Stop Listening</button>
+            <div id="transcriptArea" class="transcript hidden">
+                <strong>Transcript:</strong>
+                <div id="transcript">Ready to listen...</div>
+            </div>
+            <div id="doneSpeakingContainer" class="hidden">
+                <button id="doneSpeakingBtn" class="done-speaking-btn">✓ Done Speaking</button>
+            </div>
+            <div id="voiceStatus" class="status hidden"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>Test Results</h3>
+            <div id="testResults"></div>
+        </div>
+    </div>
+
+    <script src="utils/voiceManager.js"></script>
+    <script>
+        class VoiceManagerTester {
+            constructor() {
+                this.voiceManager = null;
+                this.testResults = [];
+                this.init();
+            }
+
+            async init() {
+                console.log('Voice Manager Tester initialized');
+                
+                // Initialize voice manager
+                try {
+                    this.voiceManager = new VoiceManager();
+                    this.setupUICallbacks();
+                    this.checkBrowserSupport();
+                    this.setupEventListeners();
+                } catch (error) {
+                    console.error('Error initializing VoiceManager:', error);
+                    this.showStatus('supportStatus', 'VoiceManager failed to initialize: ' + error.message, 'error');
+                }
+            }
+
+            setupUICallbacks() {
+                this.voiceManager.setUICallbacks({
+                    onShowDoneButton: (onDone) => this.showDoneSpeakingButton(onDone),
+                    onHideDoneButton: () => this.hideDoneSpeakingButton(),
+                    onUpdateTranscript: (transcript) => this.updateTranscriptDisplay(transcript)
+                });
+            }
+
+            checkBrowserSupport() {
+                const speechRecognitionSupported = this.voiceManager.isSpeechRecognitionSupported();
+                const speechSynthesisSupported = this.voiceManager.isSpeechSynthesisSupported();
+                
+                let message = '';
+                let type = 'success';
+                
+                if (speechRecognitionSupported && speechSynthesisSupported) {
+                    message = '✅ Both Speech Recognition and Speech Synthesis are supported!';
+                } else if (speechRecognitionSupported) {
+                    message = '⚠️ Speech Recognition supported, but Speech Synthesis is not available';
+                    type = 'info';
+                } else if (speechSynthesisSupported) {
+                    message = '⚠️ Speech Synthesis supported, but Speech Recognition is not available';
+                    type = 'info';
+                } else {
+                    message = '❌ Neither Speech Recognition nor Speech Synthesis are supported';
+                    type = 'error';
+                }
+                
+                this.showStatus('supportStatus', message, type);
+                this.addTestResult('Browser Support', speechRecognitionSupported && speechSynthesisSupported, message);
+            }
+
+            setupEventListeners() {
+                document.getElementById('testBeepBtn').addEventListener('click', () => this.testBeepTone());
+                document.getElementById('testPermissionBtn').addEventListener('click', () => this.testMicrophonePermission());
+                document.getElementById('startListeningBtn').addEventListener('click', () => this.startListening());
+                document.getElementById('stopListeningBtn').addEventListener('click', () => this.stopListening());
+            }
+
+            async testBeepTone() {
+                try {
+                    this.showStatus('beepStatus', 'Playing beep tone...', 'info');
+                    await this.voiceManager.playBeepTone();
+                    this.showStatus('beepStatus', '✅ Beep tone played successfully!', 'success');
+                    this.addTestResult('Beep Tone', true, 'Beep tone played successfully');
+                } catch (error) {
+                    console.error('Error playing beep tone:', error);
+                    this.showStatus('beepStatus', '❌ Failed to play beep tone: ' + error.message, 'error');
+                    this.addTestResult('Beep Tone', false, 'Failed to play beep tone: ' + error.message);
+                }
+            }
+
+            async testMicrophonePermission() {
+                try {
+                    this.showStatus('permissionStatus', 'Testing microphone permission...', 'info');
+                    await this.voiceManager.requestMicrophonePermission();
+                    this.showStatus('permissionStatus', '✅ Microphone permission granted!', 'success');
+                    this.addTestResult('Microphone Permission', true, 'Permission granted successfully');
+                } catch (error) {
+                    console.error('Error requesting microphone permission:', error);
+                    this.showStatus('permissionStatus', '❌ Failed to get microphone permission: ' + error.message, 'error');
+                    this.addTestResult('Microphone Permission', false, 'Failed: ' + error.message);
+                }
+            }
+
+            async startListening() {
+                if (!this.voiceManager.isSpeechRecognitionSupported()) {
+                    this.showStatus('voiceStatus', '❌ Speech recognition not supported', 'error');
+                    return;
+                }
+
+                try {
+                    this.showStatus('voiceStatus', 'Starting voice recognition with beep tone...', 'info');
+                    
+                    // Show listening UI
+                    document.getElementById('startListeningBtn').classList.add('hidden');
+                    document.getElementById('stopListeningBtn').classList.remove('hidden');
+                    document.getElementById('transcriptArea').classList.remove('hidden');
+                    
+                    // Test the speechToTextWithButton method
+                    const result = await this.voiceManager.speechToTextWithButton();
+                    
+                    this.showStatus('voiceStatus', '✅ Voice recognition completed!', 'success');
+                    this.addTestResult('Voice Recognition', true, `Captured: "${result}"`);
+                    
+                    // Reset UI
+                    this.resetListeningUI();
+                    
+                } catch (error) {
+                    console.error('Error with voice recognition:', error);
+                    this.showStatus('voiceStatus', '❌ Voice recognition failed: ' + error.message, 'error');
+                    this.addTestResult('Voice Recognition', false, 'Failed: ' + error.message);
+                    this.resetListeningUI();
+                }
+            }
+
+            stopListening() {
+                // This would be handled by the Done Speaking button
+                this.resetListeningUI();
+                this.showStatus('voiceStatus', 'Listening stopped', 'info');
+            }
+
+            resetListeningUI() {
+                document.getElementById('startListeningBtn').classList.remove('hidden');
+                document.getElementById('stopListeningBtn').classList.add('hidden');
+                document.getElementById('transcriptArea').classList.add('hidden');
+                document.getElementById('doneSpeakingContainer').classList.add('hidden');
+            }
+
+            // UI Callback Methods (matching popup.js)
+            showDoneSpeakingButton(onDone) {
+                console.log('showDoneSpeakingButton called with onDone:', typeof onDone);
+                const container = document.getElementById('doneSpeakingContainer');
+                const btn = document.getElementById('doneSpeakingBtn');
+                
+                if (container && btn) {
+                    container.classList.remove('hidden');
+                    btn.onclick = onDone;
+                    console.log('Done Speaking button is now visible');
+                    this.showStatus('voiceStatus', '🎤 Listening... Click "Done Speaking" when finished', 'info');
+                } else {
+                    console.error('Could not find Done Speaking button elements');
+                }
+            }
+
+            hideDoneSpeakingButton() {
+                console.log('hideDoneSpeakingButton called');
+                const container = document.getElementById('doneSpeakingContainer');
+                if (container) {
+                    container.classList.add('hidden');
+                    console.log('Done Speaking button is now hidden');
+                }
+            }
+
+            updateTranscriptDisplay(transcript) {
+                console.log('updateTranscriptDisplay called with:', transcript);
+                const transcriptElement = document.getElementById('transcript');
+                if (transcriptElement) {
+                    transcriptElement.textContent = transcript || 'Listening...';
+                }
+            }
+
+            showStatus(elementId, message, type) {
+                const element = document.getElementById(elementId);
+                element.textContent = message;
+                element.className = `status ${type}`;
+                element.classList.remove('hidden');
+            }
+
+            addTestResult(testName, passed, details) {
+                this.testResults.push({
+                    name: testName,
+                    passed: passed,
+                    details: details,
+                    timestamp: new Date().toLocaleTimeString()
+                });
+                this.updateTestResults();
+            }
+
+            updateTestResults() {
+                const resultsContainer = document.getElementById('testResults');
+                resultsContainer.innerHTML = '';
+                
+                this.testResults.forEach(result => {
+                    const resultDiv = document.createElement('div');
+                    resultDiv.className = `status ${result.passed ? 'success' : 'error'}`;
+                    resultDiv.innerHTML = `
+                        <strong>${result.name}</strong> (${result.timestamp})<br>
+                        ${result.passed ? '✅' : '❌'} ${result.details}
+                    `;
+                    resultsContainer.appendChild(resultDiv);
+                });
+            }
+        }
+
+        // Initialize tester when DOM is loaded
+        document.addEventListener('DOMContentLoaded', () => {
+            window.voiceManagerTester = new VoiceManagerTester();
+        });
+    </script>
+</body>
+</html>
